@@ -15,18 +15,11 @@ export class CombatAnimator {
       const badge = new Container();
       badge.addChild(text);
       this.layer.addChild(badge);
-      let elapsed = 0;
-      const ticker = (ticker: { deltaTime: number }) => {
-        elapsed += ticker.deltaTime;
-        badge.y -= ticker.deltaTime * 0.8;
-        badge.alpha = Math.max(0, 1 - elapsed / 45);
-        if (elapsed >= 45) {
-          this.layer.removeChild(badge);
-          badge.destroy({ children: true });
-          this.layer.off("tick", ticker);
-        }
-      };
-      this.layer.on("tick", ticker);
+      const remove = window.setTimeout(() => {
+        if (badge.parent) badge.parent.removeChild(badge);
+        badge.destroy({ children: true });
+      }, 900);
+      void remove;
       return;
     }
     if (command.kind === "defeat") {
