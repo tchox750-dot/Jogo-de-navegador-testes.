@@ -18,6 +18,7 @@ export class CombatScene {
     this.root.addChild(new Graphics().rect(0, 0, 1000, 700).fill({ color: 0x17272a }));
     const layout = { x: 110, y: 130, cellWidth: 190, cellHeight: 125, gap: 18 };
     this.root.addChild(createFormationCells(layout));
+    this.root.addChild(createFormationCells({ ...layout, x: 650 }));
     this.root.addChild(this.unitLayer);
     this.animator = new CombatAnimator(this.unitLayer);
     const title = new Text({ text: "CONFRONTO DOS VÉUS", style: { fill: 0xe7d9b6, fontSize: 24, fontWeight: "bold" } });
