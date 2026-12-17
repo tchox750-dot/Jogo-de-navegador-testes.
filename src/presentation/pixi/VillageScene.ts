@@ -1,0 +1,143 @@
+import { Application, Container, Graphics, Text } from "pixi.js";
+
+type Point = { x: number; y: number };
+type Rect = { x: number; y: number; width: number; height: number };
+
+export class VillageScene {
+  private app = new Application();
+  private world = new Container();
+  private actors = new Container();
+  private player = new Container();
+  private playerPosition: Point = { x: 560, y: 560 };
+  private keys = new Set<string>();
+  private obstacles: Rect[] = [];
+  private mounted = false;
+  private keyDown = (event: KeyboardEvent) => {
+    const key = event.key.toLowerCase();
+    if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright", "shift"].includes(key)) {
+      event.preventDefault();
+      this.keys.add(key);
+    }
+  };
+  private keyUp = (event: KeyboardEvent) => this.keys.delete(event.key.toLowerCase());
+
+  async mount(host: HTMLElement): Promise<void> {
+    await this.app.init({ background: 0x9db7a1, resizeTo: host, antialias: true });
+    host.appendChild(this.app.canvas);
+    this.app.stage.addChild(this.world);
+    this.world.addChild(new Graphics().rect(0, 0, 2400, 1600).fill({ color: 0x8eaa91 }));
+    this.drawGround();
+    this.world.addChild(this.actors);
+    this.createNpc(820, 520, "Mira", 0x7f9dc8);
+    this.createNpc(1260, 760, "Mercador", 0xc99d65);
+    this.createPlayer();
+    window.addEventListener("keydown", this.keyDown);
+    window.addEventListener("keyup", this.keyUp);
+    this.app.ticker.add(this.update);
+    this.mounted = true;
+  }
+
+  private drawGround(): void {
+    const ground = new Graphics();
+    ground.rect(0, 0, 2400, 1600).fill({ color: 0x91ad91 });
+    for (let i = 0; i < 16; i++) {
+      ground.roundRect(80 + i * 140, 0, 38, 1600, 18).fill({ color: 0xa9bea0, alpha: 0.18 });
+    }
+    ground.roundRect(0, 680, 2400, 190, 30).fill({ color: 0xc9b88e });
+    ground.roundRect(1020, 0, 190, 1600, 24).fill({ color: 0xc9b88e });
+    this.world.addChild(ground);
+
+    this.obstacles = [
+      { x: 250, y: 240, width: 220, height: 180 },
+      { x: 760, y: 180, width: 250, height: 190 },
+      { x: 1390, y: 280, width: 260, height: 200 },
+      { x: 350, y: 1050, width: 250, height: 190 },
+      { x: 1550, y: 1000, width: 270, height: 210 }
+    ];
+    for (const rect of this.obstacles) {
+      const house = new Graphics()
+        .roundRect(rect.x, rect.y, rect.width, rect.height, 20)
+        .fill({ color: 0xe0d1ae })
+        .stroke({ color: 0x725e4a, width: 8 });
+      house.roundRect(rect.x - 14, rect.y - 28, rect.width + 28, 55, 16).fill({ color: 0x765f55 });
+      house.roundRect(rect.x + rect.width * 0.42, rect.y + rect.height - 70, 44, 70, 8).fill({ color: 0x795b48 });
+      this.world.addChild(house);
+    }
+    for (let i = 0; i < 24; i++) {
+      const x = 120 + (i * 193) % 2150;
+      const y = 120 + (i * 317) % 1370;
+      if (this.obstacles.some(o => x > o.x - 60 && x < o.x + o.width + 60 && y > o.y - 60 && y < o.y + o.height + 60)) continue;
+      const tree = new Container();
+      tree.position.set(x, y);
+      tree.addChild(new Graphics().rect(-7, -5, 14, 45).fill({ color: 0x6e5942 }));
+      tree.addChild(new Graphics().circle(0, -18, 38).fill({ color: 0x527b5c }));
+      tree.zIndex = y;
+      this.world.addChild(tree);
+    }
+  }
+
+  private createNpc(x: number, y: number, name: string, color: number): void {
+    const npc = new Container();
+    npc.position.set(x, y);
+    npc.zIndex = y;
+    npc.addChild(new Graphics().ellipse(0, 0, 17, 7).fill({ color: 0x334238, alpha: 0.35 }));
+    npc.addChild(new Graphics().roundRect(-13, -52, 26, 48, 9).fill({ color }));
+    npc.addChild(new Graphics().circle(0, -61, 13).fill({ color: 0xe8c7a5 }));
+    const label = new Text({ text: name, style: { fill: 0x26362d, fontSize: 14, fontWeight: "bold", stroke: { color: 0xe9edda, width: 3 } } });
+    label.anchor.set(0.5);
+    label.position.set(0, -82);
+    npc.addChild(label);
+    this.actors.addChild(npc);
+  }
+
+  private createPlayer(): void {
+    this.player.position.set(this.playerPosition.x, this.playerPosition.y);
+    this.player.addChild(new Graphics().ellipse(0, 0, 18, 8).fill({ color: 0x334238, alpha: 0.4 }));
+    this.player.addChild(new Graphics().roundRect(-14, -54, 28, 50, 10).fill({ color: 0x344d77 }));
+    this.player.addChild(new Graphics().circle(0, -64, 14).fill({ color: 0xe8c7a5 }));
+    const label = new Text({ text: "Portador", style: { fill: 0x172b40, fontSize: 13, fontWeight: "bold", stroke: { color: 0xe9edda, width: 3 } } });
+    label.anchor.set(0.5);
+    label.position.set(0, -88);
+    this.player.addChild(label);
+    this.player.zIndex = this.playerPosition.y;
+    this.actors.addChild(this.player);
+  }
+
+  private update = (ticker: { deltaTime: number }): void => {
+    if (!this.mounted) return;
+    const speed = this.keys.has("shift") ? 5.2 : 3.2;
+    let dx = 0;
+    let dy = 0;
+    if (this.keys.has("a") || this.keys.has("arrowleft")) dx -= 1;
+    if (this.keys.has("d") || this.keys.has("arrowright")) dx += 1;
+    if (this.keys.has("w") || this.keys.has("arrowup")) dy -= 1;
+    if (this.keys.has("s") || this.keys.has("arrowdown")) dy += 1;
+    const length = Math.hypot(dx, dy) || 1;
+    dx = dx / length * speed * ticker.deltaTime;
+    dy = dy / length * speed * ticker.deltaTime;
+    const next = { x: this.playerPosition.x + dx, y: this.playerPosition.y + dy };
+    const blocked = this.obstacles.some(o =>
+      next.x > o.x - 20 && next.x < o.x + o.width + 20 &&
+      next.y > o.y - 12 && next.y < o.y + o.height + 12
+    );
+    if (!blocked) this.playerPosition = {
+      x: Math.max(30, Math.min(2370, next.x)),
+      y: Math.max(30, Math.min(1570, next.y))
+    };
+    this.player.position.set(this.playerPosition.x, this.playerPosition.y);
+    this.player.zIndex = this.playerPosition.y;
+    this.actors.sortableChildren = true;
+    const targetX = Math.max(0, Math.min(2400 - this.app.screen.width, this.playerPosition.x - this.app.screen.width / 2));
+    const targetY = Math.max(0, Math.min(1600 - this.app.screen.height, this.playerPosition.y - this.app.screen.height / 2));
+    this.world.x += ( -targetX - this.world.x) * 0.08;
+    this.world.y += ( -targetY - this.world.y) * 0.08;
+  };
+
+  destroy(): void {
+    this.mounted = false;
+    window.removeEventListener("keydown", this.keyDown);
+    window.removeEventListener("keyup", this.keyUp);
+    this.app.ticker.remove(this.update);
+    this.app.destroy(true, { children: true });
+  }
+}
