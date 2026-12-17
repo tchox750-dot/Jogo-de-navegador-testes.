@@ -9,7 +9,11 @@ export default function App() {
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
-    const scene = new VillageScene();
+    const scene = new VillageScene((npcName) => {
+      setDialogue(npcName === "Mira"
+        ? "Mira: Bem-vindo ao Vale Sereno, Portador. Os Véus estão inquietos. Fale comigo para iniciar sua jornada."
+        : "Mercador: Ainda estou organizando meus produtos. Volte em breve.");
+    });
     void scene.mount(host);
     return () => scene.destroy();
   }, []);
@@ -33,6 +37,7 @@ export default function App() {
       <footer className="bottom-hud">
         <span>WASD / Setas · mover</span>
         <span>Shift · correr</span>
+        <span>E · conversar</span>
         <button onClick={() => setShowHelp(value => !value)}>Controles</button>
       </footer>
       {showHelp && <div className="help-toast">Explore a vila. Os personagens e edifícios são placeholders iniciais.</div>}
