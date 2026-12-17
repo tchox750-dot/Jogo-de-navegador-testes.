@@ -10,11 +10,18 @@ export class VillageScene {
   private actors = new Container();
   private player = new Container();
   private playerPosition: Point = { x: 560, y: 560 };
+  private moveTarget: Point | null = null;
   private keys = new Set<string>();
   private obstacles: Rect[] = [];
   private mounted = false;
   private destroyed = false;
   private initialized = false;
+  private pointerDown = (event: PointerEvent) => {
+    const rect = this.app.canvas.getBoundingClientRect();
+    const screenX = (event.clientX - rect.left) * (this.app.screen.width / rect.width);
+    const screenY = (event.clientY - rect.top) * (this.app.screen.height / rect.height);
+    this.moveTarget = { x: screenX - this.world.x, y: screenY - this.world.y };
+  };
   private keyDown = (event: KeyboardEvent) => {
     const key = event.key.toLowerCase();
     if (key === "e") {
@@ -25,6 +32,7 @@ export class VillageScene {
       return;
     }
     if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright", "shift"].includes(key)) {
+      this.moveTarget = null;
       event.preventDefault();
       this.keys.add(key);
     }
@@ -47,6 +55,7 @@ export class VillageScene {
     this.createNpc(820, 520, "Mira", 0x7f9dc8);
     this.createNpc(1260, 760, "Mercador", 0xc99d65);
     this.createPlayer();
+    this.app.canvas.addEventListener("pointerdown", this.pointerDown);
     window.addEventListener("keydown", this.keyDown);
     window.addEventListener("keyup", this.keyUp);
     this.app.ticker.add(this.update);
@@ -132,6 +141,12 @@ export class VillageScene {
     if (this.keys.has("d") || this.keys.has("arrowright")) dx += 1;
     if (this.keys.has("w") || this.keys.has("arrowup")) dy -= 1;
     if (this.keys.has("s") || this.keys.has("arrowdown")) dy += 1;
+    if (dx === 0 && dy === 0 && this.moveTarget) {
+      const tx = this.moveTarget.x - this.playerPosition.x;
+      const ty = this.moveTarget.y - this.playerPosition.y;
+      if (Math.hypot(tx, ty) < 9) this.moveTarget = null;
+      else { dx = tx; dy = ty; }
+    }
     const length = Math.hypot(dx, dy) || 1;
     dx = dx / length * speed * ticker.deltaTime;
     dy = dy / length * speed * ticker.deltaTime;
@@ -156,6 +171,7 @@ export class VillageScene {
   destroy(): void {
     this.destroyed = true;
     this.mounted = false;
+    this.app.canvas.removeEventListener("pointerdown", this.pointerDown);
     window.removeEventListener("keydown", this.keyDown);
     window.removeEventListener("keyup", this.keyUp);
     if (this.initialized) {
