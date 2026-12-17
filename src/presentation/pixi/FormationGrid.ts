@@ -29,8 +29,9 @@ export function createFormationCells(layout: GridLayout): Container {
       root.addChild(cell);
       const label = new Text({
         text: String(row * 3 + column + 1),
-        style: { fill: 0xd7e2d4, fontSize: 11, alpha: 0.55 }
+        style: { fill: 0xd7e2d4, fontSize: 11 }
       });
+      label.alpha = 0.55;
       label.position.set(x + 8, y + 6);
       root.addChild(label);
     }
