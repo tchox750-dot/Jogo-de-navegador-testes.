@@ -378,7 +378,10 @@ export function executeAction(state: BattleState, action: CombatAction): CombatR
   }
 
   updateOutcome(next, events);
-  if (next.outcome === "ongoing") nextTurn(next, events, actor);
+  if (next.outcome === "ongoing") {
+    // Activating Nyx spends the action but does not consume one of its own-turn charges.
+    nextTurn(next, events, action.type === "ACTIVATE_NYX" ? undefined : actor);
+  }
   next.events = [...next.events, ...events];
   return { state: next, events, accepted: true };
 }
