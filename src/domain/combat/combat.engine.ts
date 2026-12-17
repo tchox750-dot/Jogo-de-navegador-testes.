@@ -202,7 +202,10 @@ function nextTurn(state: BattleState, events: CombatEvent[], tickNyxActor?: Comb
     updateOutcome(state, events);
     if (state.outcome !== "ongoing") return;
     if (!candidate.isAlive || stunned) {
-      if (stunned && candidate.isAlive) emit(events, { type: "ACTION_SKIPPED", actorId: candidate.instanceId, reason: "Atordoado." });
+      if (stunned && candidate.isAlive) {
+        emit(events, { type: "ACTION_SKIPPED", actorId: candidate.instanceId, reason: "Atordoado." });
+        tickNyxAfterOwnTurn(candidate, events);
+      }
       state.activeUnitId = candidate.instanceId;
       // Continue from the skipped unit without recursion; the next loop
       // iteration performs the normal round-wrap increment exactly once.
