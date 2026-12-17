@@ -204,9 +204,8 @@ function nextTurn(state: BattleState, events: CombatEvent[], tickNyxActor?: Comb
     if (!candidate.isAlive || stunned) {
       if (stunned && candidate.isAlive) emit(events, { type: "ACTION_SKIPPED", actorId: candidate.instanceId, reason: "Atordoado." });
       state.activeUnitId = candidate.instanceId;
-      const currentIndex = state.turnOrder.indexOf(candidate.instanceId);
-      if (currentIndex === state.turnOrder.length - 1) state.round += 1;
-      // Continue from the skipped unit without recursion.
+      // Continue from the skipped unit without recursion; the next loop
+      // iteration performs the normal round-wrap increment exactly once.
       continue;
     }
     return;
@@ -243,11 +242,13 @@ export function createBattle(input: {
   if (state.outcome === "ongoing") {
     state.activeUnitId = state.turnOrder[0] ?? null;
     const first = state.activeUnitId ? findUnit(state, state.activeUnitId) : undefined;
-    if (first) {
+    if (first && first.isAlive) {
       emit(events, { type: "TURN_STARTED", actorId: first.instanceId, round: state.round });
       const stunned = processStartOfTurn(state, first, events);
       if (stunned && first.isAlive) emit(events, { type: "ACTION_SKIPPED", actorId: first.instanceId, reason: "Atordoado." });
       if (stunned || !first.isAlive) nextTurn(state, events);
+    } else if (first) {
+      nextTurn(state, events);
     }
   }
   state.events = events;
