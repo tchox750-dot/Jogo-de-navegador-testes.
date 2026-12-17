@@ -56,14 +56,18 @@ export class VillageScene {
     ground.roundRect(1020, 0, 190, 1600, 24).fill({ color: 0xc9b88e });
     this.world.addChild(ground);
 
-    this.obstacles = [
-      { x: 250, y: 384, width: 220, height: 36 },
-      { x: 760, y: 334, width: 250, height: 36 },
-      { x: 1390, y: 444, width: 260, height: 36 },
-      { x: 350, y: 1204, width: 250, height: 36 },
-      { x: 1550, y: 1174, width: 270, height: 36 }
+    const buildings: Rect[] = [
+      { x: 250, y: 240, width: 220, height: 180 },
+      { x: 760, y: 180, width: 250, height: 190 },
+      { x: 1390, y: 280, width: 260, height: 200 },
+      { x: 350, y: 1050, width: 250, height: 190 },
+      { x: 1550, y: 1000, width: 270, height: 210 }
     ];
-    for (const rect of this.obstacles) {
+    // Collision is restricted to the building base, where the character's feet meet the structure.
+    this.obstacles = buildings.map(rect => ({
+      x: rect.x, y: rect.y + rect.height - 36, width: rect.width, height: 36
+    }));
+    for (const rect of buildings) {
       const house = new Graphics()
         .roundRect(rect.x, rect.y, rect.width, rect.height, 20)
         .fill({ color: 0xe0d1ae })
@@ -75,7 +79,7 @@ export class VillageScene {
     for (let i = 0; i < 24; i++) {
       const x = 120 + (i * 193) % 2150;
       const y = 120 + (i * 317) % 1370;
-      if (this.obstacles.some(o => x > o.x - 60 && x < o.x + o.width + 60 && y > o.y - 60 && y < o.y + o.height + 60)) continue;
+      if (buildings.some(o => x > o.x - 60 && x < o.x + o.width + 60 && y > o.y - 60 && y < o.y + o.height + 60)) continue;
       const tree = new Container();
       tree.position.set(x, y);
       tree.addChild(new Graphics().rect(-7, -5, 14, 45).fill({ color: 0x6e5942 }));
