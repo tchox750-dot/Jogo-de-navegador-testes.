@@ -27,6 +27,7 @@ npm run build
 - **WASD / Setas:** movimentar
 - **Shift:** correr
 - **E:** conversar com NPC próximo (Mira ou Mercador)
+- **Clique / toque:** caminhar até o ponto selecionado
 
 ## Estrutura
 
