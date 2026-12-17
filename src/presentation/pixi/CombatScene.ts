@@ -1,5 +1,5 @@
 import { Application, Container, Graphics, Text } from "pixi.js";
-import type { BattleState, CombatUnit } from "../../domain/combat/combat.types";
+import type { BattleState } from "../../domain/combat/combat.types";
 import { createFormationCells, formationToPixel } from "./FormationGrid";
 import { CombatAnimator } from "./CombatAnimator";
 
