@@ -13,6 +13,8 @@ export class VillageScene {
   private keys = new Set<string>();
   private obstacles: Rect[] = [];
   private mounted = false;
+  private destroyed = false;
+  private initialized = false;
   private keyDown = (event: KeyboardEvent) => {
     const key = event.key.toLowerCase();
     if (key === "e") {
@@ -31,6 +33,11 @@ export class VillageScene {
 
   async mount(host: HTMLElement): Promise<void> {
     await this.app.init({ background: 0x9db7a1, resizeTo: host, antialias: true });
+    if (this.destroyed) {
+      this.app.destroy(true, true);
+      return;
+    }
+    this.initialized = true;
     host.appendChild(this.app.canvas);
     this.app.stage.addChild(this.world);
     this.world.addChild(new Graphics().rect(0, 0, 2400, 1600).fill({ color: 0x8eaa91 }));
@@ -147,10 +154,14 @@ export class VillageScene {
   };
 
   destroy(): void {
+    this.destroyed = true;
     this.mounted = false;
     window.removeEventListener("keydown", this.keyDown);
     window.removeEventListener("keyup", this.keyUp);
-    this.app.ticker.remove(this.update);
-    this.app.destroy(true, { children: true });
+    if (this.initialized) {
+      this.app.ticker.remove(this.update);
+      this.app.destroy(true, { children: true });
+      this.initialized = false;
+    }
   }
 }
