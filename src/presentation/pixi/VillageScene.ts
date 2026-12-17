@@ -4,6 +4,7 @@ type Point = { x: number; y: number };
 type Rect = { x: number; y: number; width: number; height: number };
 
 export class VillageScene {
+  constructor(private readonly onNpcInteract: (npcName: string) => void = () => undefined) {}
   private app = new Application();
   private world = new Container();
   private actors = new Container();
@@ -14,6 +15,13 @@ export class VillageScene {
   private mounted = false;
   private keyDown = (event: KeyboardEvent) => {
     const key = event.key.toLowerCase();
+    if (key === "e") {
+      const miraDistance = Math.hypot(this.playerPosition.x - 820, this.playerPosition.y - 520);
+      const merchantDistance = Math.hypot(this.playerPosition.x - 1260, this.playerPosition.y - 760);
+      if (miraDistance < 105) this.onNpcInteract("Mira");
+      else if (merchantDistance < 105) this.onNpcInteract("Mercador");
+      return;
+    }
     if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright", "shift"].includes(key)) {
       event.preventDefault();
       this.keys.add(key);
@@ -27,6 +35,7 @@ export class VillageScene {
     this.app.stage.addChild(this.world);
     this.world.addChild(new Graphics().rect(0, 0, 2400, 1600).fill({ color: 0x8eaa91 }));
     this.drawGround();
+    this.actors.sortableChildren = true;
     this.world.addChild(this.actors);
     this.createNpc(820, 520, "Mira", 0x7f9dc8);
     this.createNpc(1260, 760, "Mercador", 0xc99d65);
@@ -48,11 +57,11 @@ export class VillageScene {
     this.world.addChild(ground);
 
     this.obstacles = [
-      { x: 250, y: 240, width: 220, height: 180 },
-      { x: 760, y: 180, width: 250, height: 190 },
-      { x: 1390, y: 280, width: 260, height: 200 },
-      { x: 350, y: 1050, width: 250, height: 190 },
-      { x: 1550, y: 1000, width: 270, height: 210 }
+      { x: 250, y: 384, width: 220, height: 36 },
+      { x: 760, y: 334, width: 250, height: 36 },
+      { x: 1390, y: 444, width: 260, height: 36 },
+      { x: 350, y: 1204, width: 250, height: 36 },
+      { x: 1550, y: 1174, width: 270, height: 36 }
     ];
     for (const rect of this.obstacles) {
       const house = new Graphics()
@@ -72,7 +81,7 @@ export class VillageScene {
       tree.addChild(new Graphics().rect(-7, -5, 14, 45).fill({ color: 0x6e5942 }));
       tree.addChild(new Graphics().circle(0, -18, 38).fill({ color: 0x527b5c }));
       tree.zIndex = y;
-      this.world.addChild(tree);
+      this.actors.addChild(tree);
     }
   }
 
