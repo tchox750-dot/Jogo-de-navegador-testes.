@@ -93,6 +93,25 @@ describe("combat engine", () => {
     expect(result.state.units.find(item => item.instanceId === "hero")?.chakra).toBe(100);
   });
 
+  it("habilidade de guarda no próprio usuário aplica estado sem causar dano próprio", () => {
+    const hero = player();
+    hero.skillIds = ["guard-pulse"];
+    const state = createBattle({
+      units: [hero, enemy()],
+      skills: [{
+        id: "guard-pulse", name: "Postura de Guarda", chakraCost: 10, power: 0,
+        element: "earth", target: "self", status: { type: "guard", duration: 2 }
+      }]
+    });
+
+    const result = executeAction(state, { type: "USE_SKILL", actorId: "hero", skillId: "guard-pulse", targetId: "hero" });
+
+    expect(result.accepted).toBe(true);
+    expect(result.state.units.find(unit => unit.instanceId === "hero")?.hp).toBe(hero.maxHp);
+    expect(result.state.units.find(unit => unit.instanceId === "hero")?.statuses).toContainEqual(expect.objectContaining({ type: "guard" }));
+    expect(result.events.some(event => event.type === "DAMAGE" && event.targetId === "hero")).toBe(false);
+  });
+
   it("Nyx dura três turnos próprios após a ativação", () => {
     const hero = player();
     const ally = unit({ instanceId: "ally", side: "player", position: { row: 0, column: 0 }, speed: 90 });

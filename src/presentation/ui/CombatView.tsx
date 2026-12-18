@@ -6,11 +6,13 @@ import CombatHUD from "./CombatHUD";
 interface Props {
   state: BattleState;
   events: CombatEvent[];
+  encounterTitle: string;
+  encounterLabel: string;
   onAction: (action: CombatAction) => void;
   onBack: () => void;
 }
 
-export default function CombatView({ state, events, onAction, onBack }: Props) {
+export default function CombatView({ state, events, encounterTitle, encounterLabel, onAction, onBack }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<CombatScene | null>(null);
   const latestRef = useRef({ state, events });
@@ -52,6 +54,8 @@ export default function CombatView({ state, events, onAction, onBack }: Props) {
       <CombatHUD
         state={state}
         events={events}
+        encounterTitle={encounterTitle}
+        encounterLabel={encounterLabel}
         selectedTargetId={selectedTargetId}
         selectedSkillId={selectedSkillId}
         onSelectTarget={setSelectedTargetId}

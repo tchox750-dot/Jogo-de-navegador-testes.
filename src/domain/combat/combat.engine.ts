@@ -378,7 +378,9 @@ export function executeAction(state: BattleState, action: CombatAction): CombatR
   } else if (action.type === "USE_SKILL" || action.type === "USE_ULTIMATE") {
     spendChakra(actor, skill!.chakraCost, next, events);
     for (const hitTarget of getTargets(next, actor, skill!, nextTarget!)) {
-      applyDamage(actor, hitTarget, skill!.power, skill!.element, next.rules, events);
+      if (skill!.target !== "self" && skill!.target !== "single_ally") {
+        applyDamage(actor, hitTarget, skill!.power, skill!.element, next.rules, events);
+      }
       let triggerStatus: StatusType | undefined;
       if (skill!.status && hitTarget.isAlive) {
         const applied = applyStatus(actor, hitTarget, {

@@ -18,9 +18,53 @@ export function chooseEnemyAction(state: BattleState): CombatAction | null {
   const skills = state.skills.filter(skill =>
     (!actor.skillIds || actor.skillIds.includes(skill.id)) &&
     skill.chakraCost <= actor.chakra &&
-    (skill.target === "single_enemy" || skill.target === "all_enemies" ||
+    (skill.target === "self" || skill.target === "single_enemy" || skill.target === "all_enemies" ||
       skill.target === "enemy_row" || skill.target === "enemy_column")
   );
+
+  const guard = skills.find(skill => skill.target === "self" && skill.status?.type === "guard");
+  if (guard && !actor.statuses.some(status => status.type === "guard")) {
+    return { type: "USE_SKILL", actorId: actor.instanceId, skillId: guard.id, targetId: actor.instanceId };
+  }
+
+  const continuation = state.pursuitRules.find(rule =>
+    rule.attackerCharacterId === actor.characterId && rule.triggerStatus &&
+    targets.some(target => target.statuses.some(status => status.type === rule.triggerStatus))
+  );
+  if (continuation) {
+    const skill = skills.find(candidate => candidate.id === continuation.skillId);
+    const target = targets.find(unit => unit.statuses.some(status => status.type === continuation.triggerStatus));
+    if (skill && target) {
+      return { type: skill.isUltimate ? "USE_ULTIMATE" : "USE_SKILL", actorId: actor.instanceId, skillId: skill.id, targetId: target.instanceId };
+    }
+  }
+
+  const comboStarter = skills.find(skill =>
+    skill.target === "single_enemy" && skill.status &&
+    state.pursuitRules.some(rule => rule.triggerStatus === skill.status?.type) &&
+    targets.some(target => !target.statuses.some(status => status.type === skill.status?.type))
+  );
+  if (comboStarter) {
+    const target = targets.find(unit => !unit.statuses.some(status => status.type === comboStarter.status?.type)) ?? targets[0];
+    return {
+      type: comboStarter.isUltimate ? "USE_ULTIMATE" : "USE_SKILL",
+      actorId: actor.instanceId,
+      skillId: comboStarter.id,
+      targetId: target.instanceId
+    };
+  }
+
+  const costlyTechnique = skills.find(skill =>
+    skill.target === "single_enemy" && skill.status && skill.chakraCost >= 50
+  );
+  if (costlyTechnique) {
+    return {
+      type: costlyTechnique.isUltimate ? "USE_ULTIMATE" : "USE_SKILL",
+      actorId: actor.instanceId,
+      skillId: costlyTechnique.id,
+      targetId: target.instanceId
+    };
+  }
 
   if (actor.characterId === "scout") {
     const finisher = skills.find(skill => skill.power >= 120 && skill.target === "single_enemy");
