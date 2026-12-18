@@ -94,10 +94,29 @@ export default function App() {
     }
   };
 
+  const enterProgressionBattle = () => {
+    const next = updateSession({ type: "ENTER_PROGRESSION_BATTLE" });
+    if (next.screen === "combat") {
+      setNearbyNpc(null);
+      setDialogue(null);
+      setCombatEvents([]);
+    }
+  };
+
   const returnToVillage = () => {
-    updateSession({ type: "RETURN_TO_VILLAGE" });
+    const encounter = sessionRef.current.encounter;
+    const outcome = sessionRef.current.battle?.outcome;
+    const returned = updateSession({ type: "RETURN_TO_VILLAGE" });
     setNearbyNpc(null);
     setCombatEvents([]);
+    if (outcome === "victory") {
+      setDialogue(encounter === "first_progression"
+        ? "Patrulha concluída. A primeira batalha de progressão foi registrada."
+        : "Treinamento concluído. A Emboscada na Fronteira foi liberada.");
+    } else if (outcome === "defeat") {
+      setDialogue("A equipe retornou à vila. Você pode reorganizar as ações e tentar novamente.");
+    }
+    return returned;
   };
 
   if (session.screen === "combat" && session.battle) {
@@ -106,6 +125,8 @@ export default function App() {
         <CombatView
           state={session.battle}
           events={combatEvents}
+          encounterTitle={session.encounter === "first_progression" ? "Emboscada na Fronteira" : "Confronto dos Véus"}
+          encounterLabel={session.encounter === "first_progression" ? "PRIMEIRA BATALHA DE PROGRESSÃO" : "CAMPO DE TREINAMENTO"}
           onAction={performCombatAction}
           onBack={returnToVillage}
         />
@@ -118,7 +139,13 @@ export default function App() {
     ? "Encontre Mira e aceite o chamado para iniciar sua jornada."
     : quest.status === "active"
       ? "Fale com o Mercador para preparar sua equipe."
-      : "Missão concluída. O campo de treinamento está liberado.";
+      : session.progression.firstProgressionBattleCleared
+        ? "Emboscada concluída. A patrulha da fronteira foi repelida."
+        : session.progression.firstProgressionBattleUnlocked
+          ? "Treino concluído. A patrulha inimiga aguarda na fronteira."
+          : session.progression.trainingCleared
+            ? "Treinamento concluído. A Emboscada na Fronteira foi liberada."
+            : "Missão concluída. O campo de treinamento está liberado.";
 
   return (
     <main className="game-shell">
@@ -149,8 +176,19 @@ export default function App() {
       {nearbyNpc && !dialogue && <button className="interaction-prompt" onClick={() => interactWithNpc(nearbyNpc)}>Falar com {nearbyNpc} · E</button>}
       {quest.combatUnlocked && (
         <section className="unlock-panel">
-          <p>Campo de treinamento liberado. Prepare sua equipe para uma batalha 3×3.</p>
-          <button type="button" onClick={enterTraining}>Entrar no Campo de Treinamento</button>
+          <p>{session.progression.firstProgressionBattleCleared
+            ? "Patrulha repelida. Você pode repetir o treinamento ou a batalha de progressão."
+            : session.progression.firstProgressionBattleUnlocked
+              ? "Treino aprovado. A primeira patrulha inimiga ameaça a fronteira."
+              : "Prepare sua equipe no treinamento 3×3 para liberar a patrulha da fronteira."}</p>
+          <div className="encounter-actions">
+            <button type="button" onClick={enterTraining}>{session.progression.trainingCleared ? "Repetir treinamento" : "Entrar no Campo de Treinamento"}</button>
+            {session.progression.firstProgressionBattleUnlocked && (
+              <button type="button" onClick={enterProgressionBattle}>
+                {session.progression.firstProgressionBattleCleared ? "Repetir Emboscada na Fronteira" : "Enfrentar a patrulha da fronteira"}
+              </button>
+            )}
+          </div>
         </section>
       )}
       {showHelp && !nearbyNpc && <div className="help-toast">Clique ou toque no chão para caminhar. Ao chegar perto de Mira ou do Mercador, use E ou o botão de conversa.</div>}

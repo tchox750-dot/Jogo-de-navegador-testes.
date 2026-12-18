@@ -31,16 +31,17 @@ npm run build
 
 ## Estrutura
 
-- `src/domain/combat`: regras puras de combate, tipos e IA inicial.
+- `src/domain/combat`: regras puras de combate, equipe inicial compartilhada, encontros e IA determinística.
+- `src/domain/game`: estado da sessão, desbloqueios e resultados de progressão.
 - `src/presentation/pixi`: cenas PixiJS, grade e animações.
 - `src/presentation/ui`: HUD e seleção de alvo React.
-- `tests/unit`: testes do motor de combate.
+- `tests/unit`: testes do motor, encontros, IA e estado de progressão.
 
-## Escopo atual
+## Fluxo jogável
 
-A vila é um protótipo geométrico inicial: mapa 2D com câmera de acompanhamento, movimento, colisão simples na base das construções e interação por proximidade. Os personagens e construções ainda usam formas vetoriais temporárias; não há sprites finais, pathfinding, servidor autoritativo, persistência, multiplayer ou combate conectado à vila.
+A vila usa formas vetoriais provisórias e oferece movimentação, câmera, colisão na base das construções e conversa com Mira e o Mercador. Concluir o treinamento libera a **Emboscada na Fronteira**, um encontro de progressão separado com guarda, habilidades de status e perseguições inimigas. A vitória ou derrota aparece no HUD, e o retorno à vila preserva os desbloqueios.
 
-O motor de combate é independente de React/PixiJS. A cena de batalha, HUD e IA são bases iniciais e ainda precisam ser conectadas a um fluxo completo de combate dentro do jogo.
+Ainda não há sprites finais, pathfinding, servidor autoritativo, persistência, multiplayer ou backend. O motor de combate, encontros, IA e progressão permanecem independentes de React/PixiJS.
 
 ## Arquitetura
 

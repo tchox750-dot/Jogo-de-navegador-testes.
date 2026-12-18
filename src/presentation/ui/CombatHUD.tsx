@@ -6,6 +6,8 @@ import TargetSelector from "./TargetSelector";
 interface Props {
   state: BattleState;
   events: CombatEvent[];
+  encounterTitle: string;
+  encounterLabel: string;
   selectedTargetId: string | null;
   selectedSkillId: string | null;
   onSelectTarget: (id: string) => void;
@@ -30,6 +32,8 @@ const STATUS_LABELS: Record<StatusType, string> = {
 export default function CombatHUD({
   state,
   events,
+  encounterTitle,
+  encounterLabel,
   selectedTargetId,
   selectedSkillId,
   onSelectTarget,
@@ -61,16 +65,16 @@ export default function CombatHUD({
   const comboStates = lastComboEvents
     .filter((event): event is Extract<CombatEvent, { type: "STATUS_APPLIED" }> => event.type === "STATUS_APPLIED")
     .map(event => STATUS_LABELS[event.status.type]);
-  const outcome = state.outcome === "victory" ? "Vitória! A equipe de treino foi derrotada."
+  const outcome = state.outcome === "victory" ? "Vitória! " + encounterTitle + " concluída."
     : state.outcome === "defeat" ? "Derrota. A equipe precisa se reorganizar."
-      : active?.side === "enemy" ? "Turno da equipe de treino…" : "Turno: " + (active?.name ?? "aguardando");
+      : active?.side === "enemy" ? "Turno da equipe inimiga…" : "Turno: " + (active?.name ?? "aguardando");
 
   return (
     <section className="combat-hud" aria-label="Painel de combate">
       <div className="combat-heading">
         <div>
-          <span className="eyebrow">CAMPO DE TREINAMENTO · GRADE 3×3</span>
-          <strong>Confronto dos Véus</strong>
+          <span className="eyebrow">{encounterLabel} · GRADE 3×3</span>
+          <strong>{encounterTitle}</strong>
         </div>
         <div className="combat-heading-actions">
           <span>Rodada {state.round}</span>

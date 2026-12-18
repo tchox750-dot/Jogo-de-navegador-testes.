@@ -32,6 +32,7 @@ button:disabled { opacity: .4; cursor: not-allowed; }
 .unlock-panel { position: absolute; top: 112px; right: 18px; width: min(290px, calc(100% - 36px)); padding: 14px; border: 1px solid #a6d28c66; border-radius: 14px; background: rgba(27,43,38,.92); box-shadow: 0 8px 30px #1b302733; }
 .unlock-panel p { margin: 0 0 10px; color: #dbeacb; font-size: 12px; line-height: 1.45; }
 .unlock-panel button { width: 100%; border-color: #d4c083; background: #775d32; font-size: 12px; font-weight: 700; }
+.encounter-actions { display: grid; gap: 8px; }
 .combat-shell { background: #101d22; }
 .combat-view { position: absolute; inset: 0; }
 .combat-world-view { position: absolute; inset: 0; }
@@ -69,6 +70,7 @@ button:disabled { opacity: .4; cursor: not-allowed; }
   .interaction-prompt { right: 10px; bottom: 78px; }
   .unlock-toast { top: 90px; right: 10px; max-width: 190px; }
   .unlock-panel { top: 90px; right: 10px; width: min(210px, calc(100% - 220px)); padding: 10px; }
+  .unlock-panel button { padding: 7px; font-size: 10px; line-height: 1.3; }
   .combat-hud { bottom: 6px; width: calc(100% - 12px); max-height: 55%; padding: 9px; }
   .combat-heading { align-items: flex-start; }
   .combat-heading .eyebrow { font-size: 8px; }

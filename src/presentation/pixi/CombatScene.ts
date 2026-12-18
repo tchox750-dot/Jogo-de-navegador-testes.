@@ -36,10 +36,10 @@ export class CombatScene {
     const playerLabel = new Text({ text: "EQUIPE DO PORTADOR", style: { fill: 0xa8d1bd, fontSize: narrow ? 10 : 13, fontWeight: "bold" } });
     playerLabel.position.set(this.playerLayout.x, layout.labelY);
     this.root.addChild(playerLabel);
-    const enemyLabel = new Text({ text: "EQUIPE DE TREINO", style: { fill: 0xe4a99a, fontSize: narrow ? 10 : 13, fontWeight: "bold" } });
+    const enemyLabel = new Text({ text: "EQUIPE ADVERSÁRIA", style: { fill: 0xe4a99a, fontSize: narrow ? 10 : 13, fontWeight: "bold" } });
     enemyLabel.position.set(this.enemyLayout.x, layout.labelY);
     this.root.addChild(enemyLabel);
-    const title = new Text({ text: "CAMPO DE TREINAMENTO · FORMAÇÃO 3×3", style: { fill: 0xe7d9b6, fontSize: narrow ? 16 : 24, fontWeight: "bold" } });
+    const title = new Text({ text: "FORMAÇÃO TÁTICA · GRADE 3×3", style: { fill: 0xe7d9b6, fontSize: narrow ? 16 : 24, fontWeight: "bold" } });
     title.anchor.set(0.5, 0);
     title.position.set(this.app.screen.width / 2, layout.titleY);
     this.root.addChild(title);
