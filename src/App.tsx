@@ -76,7 +76,7 @@ export default function App() {
       </footer>
       {nearbyNpc && <button className="interaction-prompt" onClick={() => interactWithNpc(nearbyNpc)}>Falar com {nearbyNpc} · E</button>}
       {quest.combatUnlocked && <div className="unlock-toast">Campo de treinamento liberado · próximo: conectar o combate 3×3</div>}
-      {showHelp && <div className="help-toast">Clique ou toque no chão para caminhar. Ao chegar perto de Mira ou do Mercador, use E ou o botão de conversa.</div>}
+      {showHelp && !nearbyNpc && <div className="help-toast">Clique ou toque no chão para caminhar. Ao chegar perto de Mira ou do Mercador, use E ou o botão de conversa.</div>}
       {dialogue && (
         <div className="dialogue-backdrop" onClick={() => setDialogue(null)}>
           <section className="dialogue-card" role="dialog" aria-modal="true" aria-label="Conversa na vila" onClick={event => event.stopPropagation()}>
