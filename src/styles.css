@@ -48,6 +48,7 @@ button:disabled { opacity: .4; cursor: not-allowed; }
 .defeated { opacity: .4; }
 .turn-label, .combat-result { margin: 8px 0; color: #e3ca8c; font-size: 12px; font-weight: 700; }
 .combat-result { color: #f2d58b; font-size: 15px; }
+.combo-summary { margin: 6px 0; padding: 7px 10px; border-left: 3px solid #e2bd6f; border-radius: 6px; background: #715e342e; color: #f0d89b; font-size: 11px; line-height: 1.45; overflow-wrap: anywhere; }
 .skill-row { display: flex; flex-wrap: wrap; gap: 7px; margin: 8px 0; }
 .skill-button { padding: 6px 9px; font-size: 11px; }
 .skill-button.selected { outline: 2px solid #e5c77e; }

@@ -153,4 +153,154 @@ describe("combat engine", () => {
     const noPursuit = executeAction(noPursuitState, { type: "BASIC_ATTACK", actorId: "hero", targetId: "enemy" });
     expect(noPursuit.events.some(event => event.type === "PURSUIT_TRIGGERED")).toBe(false);
   });
+
+  it("encadeia estados de alvo em bônus sem consumir turnos ou chakra dos perseguidores", () => {
+    const hero = player();
+    hero.skillIds = ["opening-strike"];
+    const sora = unit({
+      instanceId: "sora", characterId: "sora", side: "player",
+      position: { row: 0, column: 0 }, speed: 90, chakra: 13
+    });
+    const aya = unit({
+      instanceId: "aya", characterId: "aya", side: "player",
+      position: { row: 2, column: 0 }, speed: 80, chakra: 6
+    });
+    const foe = enemy({ hp: 300, maxHp: 300, speed: 10 });
+    const state = createBattle({
+      units: [hero, sora, aya, foe],
+      skills: [
+        { id: "opening-strike", name: "Abertura", chakraCost: 30, power: 50, element: "wind", target: "single_enemy", status: { type: "knockdown", duration: 1 } },
+        { id: "sora-follow", name: "Vento", chakraCost: 40, power: 50, element: "wind", target: "single_enemy", status: { type: "float", duration: 1 } },
+        { id: "aya-follow", name: "Terra", chakraCost: 60, power: 40, element: "earth", target: "single_enemy", status: { type: "heavy_wound", duration: 2 } }
+      ],
+      pursuitRules: [
+        { id: "knockdown-to-float", attackerCharacterId: "sora", triggerStatus: "knockdown", skillId: "sora-follow" },
+        { id: "float-to-wound", attackerCharacterId: "aya", triggerStatus: "float", skillId: "aya-follow" },
+        { id: "wound-loops-to-hero", attackerCharacterId: "player", triggerStatus: "heavy_wound", skillId: "opening-strike" }
+      ]
+    });
+
+    const result = executeAction(state, {
+      type: "USE_SKILL", actorId: "hero", skillId: "opening-strike", targetId: "enemy"
+    });
+
+    expect(result.events
+      .filter((event): event is Extract<typeof event, { type: "PURSUIT_TRIGGERED" }> => event.type === "PURSUIT_TRIGGERED")
+      .map(event => ({ attackerId: event.attackerId, depth: event.depth }))
+    ).toEqual([{ attackerId: "sora", depth: 1 }, { attackerId: "aya", depth: 2 }]);
+    expect(result.events.filter(event => event.type === "STATUS_APPLIED").map(event => event.status.type)).toEqual(["knockdown", "float", "heavy_wound"]);
+    expect(result.state.units.find(item => item.instanceId === "enemy")?.hp).toBe(274);
+    expect(result.state.units.find(item => item.instanceId === "hero")?.chakra).toBe(70);
+    expect(result.state.units.find(item => item.instanceId === "sora")?.chakra).toBe(13);
+    expect(result.state.units.find(item => item.instanceId === "aya")?.chakra).toBe(6);
+    expect(result.state.activeUnitId).toBe("sora");
+    expect(result.events.filter(event => event.type === "TURN_STARTED")).toHaveLength(1);
+  });
+
+  it("limita perseguições totais de uma habilidade em área por ação", () => {
+    const hero = player();
+    hero.skillIds = ["sweep"];
+    const sora = unit({ instanceId: "sora", characterId: "sora", side: "player", position: { row: 0, column: 0 }, speed: 90 });
+    const aya = unit({ instanceId: "aya", characterId: "aya", side: "player", position: { row: 2, column: 0 }, speed: 80 });
+    const foes = [0, 1, 2].map(column => unit({
+      instanceId: "foe-" + column, side: "enemy", position: { row: 1, column: column as 0 | 1 | 2 }, speed: 10
+    }));
+    const state = createBattle({
+      units: [hero, sora, aya, ...foes],
+      rules: { maxPursuitsPerAction: 2 },
+      skills: [
+        { id: "sweep", name: "Varredura", chakraCost: 0, power: 20, element: "wind", target: "enemy_row", status: { type: "knockdown", duration: 1 } },
+        { id: "sora-follow", name: "Vento", chakraCost: 90, power: 5, element: "wind", target: "single_enemy", status: { type: "knockdown", duration: 1 } },
+        { id: "aya-follow", name: "Terra", chakraCost: 90, power: 5, element: "earth", target: "single_enemy", status: { type: "knockdown", duration: 1 } }
+      ],
+      pursuitRules: [
+        { id: "follow-sora", attackerCharacterId: "sora", triggerStatus: "knockdown", skillId: "sora-follow" },
+        { id: "follow-aya", attackerCharacterId: "aya", triggerStatus: "knockdown", skillId: "aya-follow" }
+      ]
+    });
+
+    const result = executeAction(state, { type: "USE_SKILL", actorId: "hero", skillId: "sweep", targetId: "foe-0" });
+
+    expect(result.events.filter(event => event.type === "PURSUIT_TRIGGERED")).toHaveLength(2);
+    expect(result.state.activeUnitId).toBe("sora");
+    expect(result.events.filter(event => event.type === "TURN_STARTED")).toHaveLength(1);
+  });
+
+  it("não dispara regra quando o estado exigido não foi aplicado ao alvo", () => {
+    const hero = player();
+    hero.skillIds = ["opening-strike"];
+    const sora = unit({ instanceId: "sora", characterId: "sora", side: "player", position: { row: 0, column: 0 }, speed: 90 });
+    const state = createBattle({
+      units: [hero, sora, enemy()],
+      skills: [
+        { id: "opening-strike", name: "Abertura", chakraCost: 0, power: 50, element: "wind", target: "single_enemy", status: { type: "knockdown", duration: 1 } },
+        { id: "sora-follow", name: "Vento", chakraCost: 0, power: 50, element: "wind", target: "single_enemy" }
+      ],
+      pursuitRules: [{ id: "requires-float", attackerCharacterId: "sora", triggerStatus: "float", skillId: "sora-follow" }]
+    });
+
+    const result = executeAction(state, { type: "USE_SKILL", actorId: "hero", skillId: "opening-strike", targetId: "enemy" });
+
+    expect(result.events.some(event => event.type === "PURSUIT_TRIGGERED")).toBe(false);
+  });
+
+  it("obedece ao limite de profundidade mesmo com regras encadeadas ilimitadas", () => {
+    const hero = player();
+    hero.skillIds = ["opening-strike"];
+    const sora = unit({ instanceId: "sora", characterId: "sora", side: "player", position: { row: 0, column: 0 }, speed: 90 });
+    const aya = unit({ instanceId: "aya", characterId: "aya", side: "player", position: { row: 2, column: 0 }, speed: 80 });
+    const state = createBattle({
+      units: [hero, sora, aya, enemy()],
+      rules: { maxPursuitDepth: 1 },
+      skills: [
+        { id: "opening-strike", name: "Abertura", chakraCost: 0, power: 20, element: "wind", target: "single_enemy", status: { type: "knockdown", duration: 1 } },
+        { id: "sora-follow", name: "Vento", chakraCost: 0, power: 5, element: "wind", target: "single_enemy", status: { type: "float", duration: 1 } },
+        { id: "aya-follow", name: "Terra", chakraCost: 0, power: 5, element: "earth", target: "single_enemy" }
+      ],
+      pursuitRules: [
+        { id: "follow-sora", attackerCharacterId: "sora", triggerStatus: "knockdown", skillId: "sora-follow" },
+        { id: "follow-aya", attackerCharacterId: "aya", triggerStatus: "float", skillId: "aya-follow" }
+      ]
+    });
+
+    const result = executeAction(state, { type: "USE_SKILL", actorId: "hero", skillId: "opening-strike", targetId: "enemy" });
+
+    expect(result.events.filter(event => event.type === "PURSUIT_TRIGGERED")).toHaveLength(1);
+  });
+
+  it("expira marcadores de combo no início do turno do alvo", () => {
+    const target = enemy({
+      speed: 10,
+      statuses: [
+        { type: "knockdown", remainingTurns: 1 },
+        { type: "float", remainingTurns: 2 }
+      ]
+    });
+    const state = createBattle({ units: [player(), target] });
+    const result = executeAction(state, { type: "PASS", actorId: "hero" });
+
+    expect(result.state.units.find(item => item.instanceId === "enemy")?.statuses).toEqual([
+      { type: "float", remainingTurns: 1 }
+    ]);
+    expect(result.events).toContainEqual({ type: "STATUS_EXPIRED", targetId: "enemy", statusType: "knockdown" });
+  });
+
+  it("não persegue um marcador de duração zero que nunca foi aplicado", () => {
+    const hero = player();
+    hero.skillIds = ["opening-strike"];
+    const sora = unit({ instanceId: "sora", characterId: "sora", side: "player", position: { row: 0, column: 0 }, speed: 90 });
+    const state = createBattle({
+      units: [hero, sora, enemy()],
+      skills: [
+        { id: "opening-strike", name: "Abertura", chakraCost: 0, power: 20, element: "wind", target: "single_enemy", status: { type: "knockdown", duration: 0 } },
+        { id: "sora-follow", name: "Vento", chakraCost: 0, power: 10, element: "wind", target: "single_enemy" }
+      ],
+      pursuitRules: [{ id: "requires-knockdown", attackerCharacterId: "sora", triggerStatus: "knockdown", skillId: "sora-follow" }]
+    });
+
+    const result = executeAction(state, { type: "USE_SKILL", actorId: "hero", skillId: "opening-strike", targetId: "enemy" });
+
+    expect(result.events.some(event => event.type === "STATUS_APPLIED")).toBe(false);
+    expect(result.events.some(event => event.type === "PURSUIT_TRIGGERED")).toBe(false);
+  });
 });

@@ -1,9 +1,11 @@
+import { useEffect, useState } from "react";
 import { getAvailableTargets } from "../../domain/combat/combat.engine";
-import type { BattleState, CombatUnit } from "../../domain/combat/combat.types";
+import type { BattleState, CombatEvent, CombatUnit, StatusType } from "../../domain/combat/combat.types";
 import TargetSelector from "./TargetSelector";
 
 interface Props {
   state: BattleState;
+  events: CombatEvent[];
   selectedTargetId: string | null;
   selectedSkillId: string | null;
   onSelectTarget: (id: string) => void;
@@ -14,8 +16,20 @@ interface Props {
   onBack: () => void;
 }
 
+const STATUS_LABELS: Record<StatusType, string> = {
+  burn: "queimadura",
+  stun: "atordoamento",
+  guard: "guarda",
+  nyx: "Nyx",
+  knockdown: "derrubado",
+  float: "flutuando",
+  repel: "repelido",
+  heavy_wound: "ferimento grave"
+};
+
 export default function CombatHUD({
   state,
+  events,
   selectedTargetId,
   selectedSkillId,
   onSelectTarget,
@@ -25,6 +39,11 @@ export default function CombatHUD({
   onPass,
   onBack
 }: Props) {
+  const [lastComboEvents, setLastComboEvents] = useState<CombatEvent[]>([]);
+  useEffect(() => {
+    if (events.some(event => event.type === "PURSUIT_TRIGGERED")) setLastComboEvents(events);
+  }, [events]);
+
   const active = state.units.find(unit => unit.instanceId === state.activeUnitId);
   const canAct = state.outcome === "ongoing" && active?.side === "player";
   const skills = active?.skillIds
@@ -37,6 +56,11 @@ export default function CombatHUD({
     : [];
   const effectiveTargetId = targets.some(unit => unit.instanceId === selectedTargetId) ? selectedTargetId : null;
   const selectedSkill = state.skills.find(skill => skill.id === selectedSkillId);
+  const pursuitCount = lastComboEvents.filter(event => event.type === "PURSUIT_TRIGGERED").length;
+  const comboDamage = lastComboEvents.reduce((total, event) => total + (event.type === "DAMAGE" ? event.amount : 0), 0);
+  const comboStates = lastComboEvents
+    .filter((event): event is Extract<CombatEvent, { type: "STATUS_APPLIED" }> => event.type === "STATUS_APPLIED")
+    .map(event => STATUS_LABELS[event.status.type]);
   const outcome = state.outcome === "victory" ? "Vitória! A equipe de treino foi derrotada."
     : state.outcome === "defeat" ? "Derrota. A equipe precisa se reorganizar."
       : active?.side === "enemy" ? "Turno da equipe de treino…" : "Turno: " + (active?.name ?? "aguardando");
@@ -65,6 +89,12 @@ export default function CombatHUD({
         ))}
       </div>
       <p className={state.outcome === "ongoing" ? "turn-label" : "combat-result"} role="status">{outcome}</p>
+      {pursuitCount > 0 && (
+        <p className="combo-summary" role="status" aria-live="polite">
+          Último combo: {pursuitCount} {pursuitCount === 1 ? "perseguição" : "perseguições"} · {comboDamage} de dano
+          {comboStates.length > 0 ? " · " + comboStates.join(" → ") : ""}
+        </p>
+      )}
       {canAct && (
         <>
           <div className="skill-row" aria-label="Habilidades disponíveis">

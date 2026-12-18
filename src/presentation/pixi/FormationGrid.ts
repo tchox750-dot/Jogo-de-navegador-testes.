@@ -9,6 +9,43 @@ export interface GridLayout {
   gap: number;
 }
 
+export interface BattlefieldLayout {
+  player: GridLayout;
+  enemy: GridLayout;
+  narrow: boolean;
+  labelY: number;
+  titleY: number;
+  hudTop: number;
+}
+
+export function createBattlefieldLayout(screenWidth: number, screenHeight: number): BattlefieldLayout {
+  const narrow = screenWidth < 760;
+  const margin = narrow ? 24 : 64;
+  const gap = narrow ? 8 : 12;
+  const centerGap = narrow ? 20 : 64;
+  const availableTeamWidth = (screenWidth - margin * 2 - centerGap) / 2;
+  const cellWidth = Math.max(32, Math.min(88, (availableTeamWidth - gap * 2) / 3));
+  const gridY = narrow ? 76 : Math.max(108, Math.min(155, screenHeight * 0.15));
+  const hudBottom = narrow ? 6 : 14;
+  const hudTop = screenHeight * (narrow ? 0.45 : 0.52) - hudBottom;
+  const availableGridHeight = hudTop - gridY - 20;
+  const cellHeight = Math.max(30, Math.min(cellWidth, narrow ? 54 : 82, (availableGridHeight - gap * 2) / 3));
+  const player: GridLayout = { x: margin, y: gridY, cellWidth, cellHeight, gap };
+  const enemy: GridLayout = {
+    ...player,
+    x: screenWidth - margin - (cellWidth * 3 + gap * 2)
+  };
+
+  return {
+    player,
+    enemy,
+    narrow,
+    labelY: narrow ? 48 : gridY - 34,
+    titleY: narrow ? 16 : 48,
+    hudTop
+  };
+}
+
 export function formationToPixel(position: FormationPosition, layout: GridLayout): { x: number; y: number } {
   return {
     x: layout.x + position.column * (layout.cellWidth + layout.gap) + layout.cellWidth / 2,

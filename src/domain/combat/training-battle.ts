@@ -9,7 +9,7 @@ const trainingSkills: SkillDefinition[] = [
     power: 155,
     element: "wind",
     target: "single_enemy",
-    status: { type: "stun", duration: 1 }
+    status: { type: "knockdown", duration: 1 }
   },
   {
     id: "ember-shot",
@@ -26,7 +26,8 @@ const trainingSkills: SkillDefinition[] = [
     chakraCost: 20,
     power: 125,
     element: "wind",
-    target: "single_enemy"
+    target: "single_enemy",
+    status: { type: "float", duration: 1 }
   },
   {
     id: "earth-needle",
@@ -34,7 +35,8 @@ const trainingSkills: SkillDefinition[] = [
     chakraCost: 25,
     power: 135,
     element: "earth",
-    target: "single_enemy"
+    target: "single_enemy",
+    status: { type: "heavy_wound", duration: 2 }
   }
 ];
 
@@ -87,6 +89,10 @@ export function createTrainingBattle() {
         skillIds: []
       })
     ],
-    skills: trainingSkills
+    skills: trainingSkills,
+    pursuitRules: [
+      { id: "knockdown-to-float", attackerCharacterId: "sora", triggerStatus: "knockdown", skillId: "sora-gale" },
+      { id: "float-to-heavy-wound", attackerCharacterId: "aya", triggerStatus: "float", skillId: "earth-needle" }
+    ]
   });
 }

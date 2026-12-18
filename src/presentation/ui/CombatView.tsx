@@ -51,6 +51,7 @@ export default function CombatView({ state, events, onAction, onBack }: Props) {
       <div className="combat-world-view" ref={hostRef} />
       <CombatHUD
         state={state}
+        events={events}
         selectedTargetId={selectedTargetId}
         selectedSkillId={selectedSkillId}
         onSelectTarget={setSelectedTargetId}

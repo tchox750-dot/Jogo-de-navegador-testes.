@@ -1,6 +1,6 @@
 export type TeamSide = "player" | "enemy";
 export type Element = "fire" | "water" | "wind" | "lightning" | "earth";
-export type StatusType = "burn" | "stun" | "guard" | "nyx";
+export type StatusType = "burn" | "stun" | "guard" | "nyx" | "knockdown" | "float" | "repel" | "heavy_wound";
 export type FormationPosition = { row: 0 | 1 | 2; column: 0 | 1 | 2 };
 export type SkillTarget = "single_enemy" | "single_ally" | "self" | "all_enemies" | "enemy_row" | "enemy_column";
 
@@ -54,6 +54,7 @@ export interface CombatRules {
   nyxChakraCost: number;
   nyxDuration: number;
   maxPursuitDepth: number;
+  maxPursuitsPerAction: number;
   burnDamageRatio: number;
   elementalAdvantageMultiplier: number;
   elementalDisadvantageMultiplier: number;
@@ -74,7 +75,7 @@ export type CombatEvent =
   | { type: "STATUS_APPLIED"; sourceId: string; targetId: string; status: ActiveStatus }
   | { type: "STATUS_EXPIRED"; targetId: string; statusType: StatusType }
   | { type: "UNIT_DEFEATED"; unitId: string }
-  | { type: "PURSUIT_TRIGGERED"; attackerId: string; targetId: string; skillId: string }
+  | { type: "PURSUIT_TRIGGERED"; attackerId: string; targetId: string; skillId: string; depth: number }
   | { type: "ACTION_SKIPPED"; actorId: string; reason: string }
   | { type: "ACTION_REJECTED"; actorId: string; reason: string }
   | { type: "BATTLE_WON" }

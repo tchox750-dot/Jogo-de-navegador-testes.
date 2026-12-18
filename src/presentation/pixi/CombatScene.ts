@@ -1,6 +1,6 @@
 import { Application, Container, Graphics, Text } from "pixi.js";
 import type { BattleState, CombatEvent, CombatUnit } from "../../domain/combat/combat.types";
-import { createFormationCells, formationToPixel } from "./FormationGrid";
+import { createBattlefieldLayout, createFormationCells, formationToPixel } from "./FormationGrid";
 import { CombatAnimator } from "./CombatAnimator";
 import { adaptCombatEvent } from "../combat/combat-event.adapter";
 import type { AnimationCommand } from "../combat/combat-animation.types";
@@ -27,31 +27,21 @@ export class CombatScene {
     host.appendChild(this.app.canvas);
     this.app.stage.addChild(this.root);
     this.root.addChild(new Graphics().rect(0, 0, 1000, 700).fill({ color: 0x17272a }));
-    const narrow = this.app.screen.width < 760;
-    const margin = narrow ? 24 : 64;
-    const gap = narrow ? 8 : 12;
-    const centerGap = narrow ? 20 : 64;
-    const availableTeamWidth = (this.app.screen.width - margin * 2 - centerGap) / 2;
-    const cellWidth = Math.max(42, Math.min(88, (availableTeamWidth - gap * 2) / 3));
-    const cellHeight = Math.min(cellWidth, narrow ? 54 : 82);
-    const gridY = narrow ? 76 : Math.max(135, this.app.screen.height * 0.24);
-    this.playerLayout = { x: margin, y: gridY, cellWidth, cellHeight, gap };
-    this.enemyLayout = {
-      ...this.playerLayout,
-      x: this.app.screen.width - margin - (cellWidth * 3 + gap * 2)
-    };
+    const layout = createBattlefieldLayout(this.app.screen.width, this.app.screen.height);
+    const { narrow } = layout;
+    this.playerLayout = layout.player;
+    this.enemyLayout = layout.enemy;
     this.root.addChild(createFormationCells(this.playerLayout));
     this.root.addChild(createFormationCells(this.enemyLayout));
-    const labelY = narrow ? 48 : gridY - 34;
     const playerLabel = new Text({ text: "EQUIPE DO PORTADOR", style: { fill: 0xa8d1bd, fontSize: narrow ? 10 : 13, fontWeight: "bold" } });
-    playerLabel.position.set(this.playerLayout.x, labelY);
+    playerLabel.position.set(this.playerLayout.x, layout.labelY);
     this.root.addChild(playerLabel);
     const enemyLabel = new Text({ text: "EQUIPE DE TREINO", style: { fill: 0xe4a99a, fontSize: narrow ? 10 : 13, fontWeight: "bold" } });
-    enemyLabel.position.set(this.enemyLayout.x, labelY);
+    enemyLabel.position.set(this.enemyLayout.x, layout.labelY);
     this.root.addChild(enemyLabel);
     const title = new Text({ text: "CAMPO DE TREINAMENTO · FORMAÇÃO 3×3", style: { fill: 0xe7d9b6, fontSize: narrow ? 16 : 24, fontWeight: "bold" } });
     title.anchor.set(0.5, 0);
-    title.position.set(this.app.screen.width / 2, narrow ? 16 : 48);
+    title.position.set(this.app.screen.width / 2, layout.titleY);
     this.root.addChild(title);
     this.root.addChild(this.unitLayer, this.effectLayer);
     this.animator = new CombatAnimator(this.effectLayer);

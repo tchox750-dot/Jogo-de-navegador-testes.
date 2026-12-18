@@ -9,6 +9,7 @@ export const DEFAULT_COMBAT_RULES: CombatRules = {
   nyxChakraCost: 100,
   nyxDuration: 3,
   maxPursuitDepth: 5,
+  maxPursuitsPerAction: 5,
   burnDamageRatio: 0.08,
   elementalAdvantageMultiplier: 1.25,
   elementalDisadvantageMultiplier: 0.8
@@ -97,13 +98,14 @@ function elementalMultiplier(attack: Element, defense: Element, rules: CombatRul
 
 function applyStatus(
   source: CombatUnit, target: CombatUnit, status: ActiveStatus, events: CombatEvent[]
-): void {
-  if (status.remainingTurns <= 0 || !target.isAlive) return;
+): boolean {
+  if (status.remainingTurns <= 0 || !target.isAlive) return false;
   // Statuses do not stack: the newest effect of a given type replaces the old one.
   target.statuses = target.statuses.filter(current => current.type !== status.type);
   const applied = { ...status, sourceId: source.instanceId };
   target.statuses.push(applied);
   emit(events, { type: "STATUS_APPLIED", sourceId: source.instanceId, targetId: target.instanceId, status: applied });
+  return true;
 }
 
 function applyDamage(
@@ -171,6 +173,8 @@ function processStartOfTurn(state: BattleState, actor: CombatUnit, events: Comba
     tickStatus(actor, "burn", events);
   }
   if (wasStunnedAtTurnStart) tickStatus(actor, "stun", events);
+  // These states are combo markers: they remain visible until the target's next turn.
+  for (const type of ["knockdown", "float", "repel", "heavy_wound"] as const) tickStatus(actor, type, events);
   return wasStunnedAtTurnStart;
 }
 
@@ -224,7 +228,12 @@ export function createBattle(input: {
 }): BattleState {
   const units = input.units.map(cloneUnit);
   assertFormation(units);
-  const rules = { ...DEFAULT_COMBAT_RULES, ...input.rules };
+  const rules = {
+    ...DEFAULT_COMBAT_RULES,
+    ...input.rules,
+    maxPursuitDepth: Math.max(0, Math.floor(input.rules?.maxPursuitDepth ?? DEFAULT_COMBAT_RULES.maxPursuitDepth)),
+    maxPursuitsPerAction: Math.max(0, Math.floor(input.rules?.maxPursuitsPerAction ?? DEFAULT_COMBAT_RULES.maxPursuitsPerAction))
+  };
   for (const unit of units) {
     unit.isAlive = unit.isAlive && unit.hp > 0;
     unit.chakra = Math.max(0, Math.min(rules.maxChakra, unit.chakra));
@@ -287,30 +296,36 @@ function findSkill(state: BattleState, skillId: string): SkillDefinition | undef
   return state.skills.find(skill => skill.id === skillId);
 }
 
+interface PursuitContext {
+  triggered: number;
+}
+
 function resolvePursuits(
   state: BattleState, source: CombatUnit, target: CombatUnit, triggerElement: Element,
-  events: CombatEvent[], visited: Set<string>, depth: number, triggerStatus?: StatusType
+  events: CombatEvent[], visited: Set<string>, depth: number, context: PursuitContext, triggerStatus?: StatusType
 ): void {
-  if (depth >= state.rules.maxPursuitDepth || !target.isAlive) return;
+  if (depth >= state.rules.maxPursuitDepth || context.triggered >= state.rules.maxPursuitsPerAction || !target.isAlive) return;
   for (const rule of state.pursuitRules) {
-    if (rule.triggerElement && rule.triggerElement !== triggerElement) continue;
-    if (rule.triggerStatus && rule.triggerStatus !== triggerStatus) continue;
+    if (context.triggered >= state.rules.maxPursuitsPerAction) break;
     if (visited.has(rule.attackerCharacterId)) continue;
     const pursuer = state.units.find(unit =>
       unit.isAlive && unit.side === source.side &&
       unit.characterId === rule.attackerCharacterId
     );
     const skill = findSkill(state, rule.skillId);
-    if (!pursuer || !skill) continue;
+    if (!pursuer || !skill || !isPursuitRule(rule, pursuer.characterId, triggerElement, triggerStatus)) continue;
     visited.add(rule.attackerCharacterId);
-    emit(events, { type: "PURSUIT_TRIGGERED", attackerId: pursuer.instanceId, targetId: target.instanceId, skillId: skill.id });
+    context.triggered += 1;
+    emit(events, { type: "PURSUIT_TRIGGERED", attackerId: pursuer.instanceId, targetId: target.instanceId, skillId: skill.id, depth: depth + 1 });
+    let nextTriggerStatus: StatusType | undefined;
     for (const pursuitTarget of getTargets(state, pursuer, skill, target)) {
       applyDamage(pursuer, pursuitTarget, skill.power, skill.element, state.rules, events);
       if (skill.status && pursuitTarget.isAlive) {
-        applyStatus(pursuer, pursuitTarget, { type: skill.status.type, remainingTurns: skill.status.duration, potency: skill.status.potency }, events);
+        const applied = applyStatus(pursuer, pursuitTarget, { type: skill.status.type, remainingTurns: skill.status.duration, potency: skill.status.potency }, events);
+        if (pursuitTarget.instanceId === target.instanceId && applied) nextTriggerStatus = skill.status.type;
       }
     }
-    resolvePursuits(state, pursuer, target, skill.element, events, visited, depth + 1, skill.status?.type);
+    resolvePursuits(state, pursuer, target, skill.element, events, visited, depth + 1, context, nextTriggerStatus);
     if (!target.isAlive) break;
   }
 }
@@ -352,25 +367,28 @@ export function executeAction(state: BattleState, action: CombatAction): CombatR
   const events: CombatEvent[] = [];
   const actor = findUnit(next, action.actorId)!;
   const nextTarget = target ? findUnit(next, target.instanceId)! : undefined;
+  const pursuitContext: PursuitContext = { triggered: 0 };
 
   if (action.type === "BASIC_ATTACK") {
     gainChakra(actor, next.rules.basicAttackChakraGain, next, events);
     // O elemento do protagonista representa o elemento do Caminho escolhido.
     const element = actor.element;
     applyDamage(actor, nextTarget!, 100, element, next.rules, events);
-    resolvePursuits(next, actor, nextTarget!, element, events, new Set([actor.characterId]), 0);
+    resolvePursuits(next, actor, nextTarget!, element, events, new Set([actor.characterId]), 0, pursuitContext);
   } else if (action.type === "USE_SKILL" || action.type === "USE_ULTIMATE") {
     spendChakra(actor, skill!.chakraCost, next, events);
     for (const hitTarget of getTargets(next, actor, skill!, nextTarget!)) {
       applyDamage(actor, hitTarget, skill!.power, skill!.element, next.rules, events);
+      let triggerStatus: StatusType | undefined;
       if (skill!.status && hitTarget.isAlive) {
-        applyStatus(actor, hitTarget, {
+        const applied = applyStatus(actor, hitTarget, {
           type: skill!.status.type,
           remainingTurns: skill!.status.duration,
           potency: skill!.status.potency
         }, events);
+        if (applied) triggerStatus = skill!.status.type;
       }
-      resolvePursuits(next, actor, hitTarget, skill!.element, events, new Set([actor.characterId]), 0, skill!.status?.type);
+      resolvePursuits(next, actor, hitTarget, skill!.element, events, new Set([actor.characterId]), 0, pursuitContext, triggerStatus);
     }
   } else if (action.type === "ACTIVATE_NYX") {
     spendChakra(actor, next.rules.nyxChakraCost, next, events);
@@ -406,6 +424,8 @@ export function getFormationKey(position: FormationPosition): string {
   return position.row + ":" + position.column;
 }
 
-export function isPursuitRule(rule: PursuitRule, characterId: string, element: Element): boolean {
-  return rule.attackerCharacterId === characterId && (!rule.triggerElement || rule.triggerElement === element);
+export function isPursuitRule(rule: PursuitRule, characterId: string, element: Element, status?: StatusType): boolean {
+  return rule.attackerCharacterId === characterId &&
+    (!rule.triggerElement || rule.triggerElement === element) &&
+    (!rule.triggerStatus || rule.triggerStatus === status);
 }

@@ -21,4 +21,10 @@ describe("adaptador visual de eventos de combate", () => {
       { kind: "result", result: "victory" }
     ]);
   });
+
+  it("preserva a profundidade de cada elo da perseguição na animação", () => {
+    expect(adaptCombatEvent({
+      type: "PURSUIT_TRIGGERED", attackerId: "sora", targetId: "scout", skillId: "sora-gale", depth: 2
+    })).toEqual([{ kind: "pursuit", sourceId: "sora", targetId: "scout", depth: 2 }]);
+  });
 });

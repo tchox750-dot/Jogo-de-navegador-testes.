@@ -4,6 +4,6 @@ export type AnimationCommand =
   | { kind: "defeat"; targetId: string }
   | { kind: "status"; targetId: string; status: string }
   | { kind: "turn"; actorId: string }
-  | { kind: "pursuit"; sourceId: string; targetId: string }
+  | { kind: "pursuit"; sourceId: string; targetId: string; depth: number }
   | { kind: "result"; result: "victory" | "defeat" }
   | { kind: "notice"; message: string };

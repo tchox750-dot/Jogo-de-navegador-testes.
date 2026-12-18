@@ -54,7 +54,7 @@ export class CombatAnimator {
     }
 
     if (command.kind === "pursuit") {
-      const label = new Text({ text: "SEGUIDA", style: { fill: 0xf0d58f, fontSize: 12, fontWeight: "bold" } });
+      const label = new Text({ text: "SEGUIDA · ELO " + command.depth, style: { fill: 0xf0d58f, fontSize: 12, fontWeight: "bold" } });
       label.anchor.set(0.5);
       label.position.set(positions.source?.x ?? 500, (positions.source?.y ?? 350) - 48);
       this.layer.addChild(label);
