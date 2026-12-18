@@ -2,9 +2,19 @@ import { Application, Container, Graphics, Text } from "pixi.js";
 
 type Point = { x: number; y: number };
 type Rect = { x: number; y: number; width: number; height: number };
+type VillageNpc = { name: string; x: number; y: number; color: number };
+
+const NPCS: VillageNpc[] = [
+  { name: "Mira", x: 820, y: 520, color: 0x7f9dc8 },
+  { name: "Mercador", x: 1260, y: 760, color: 0xc99d65 }
+];
+const INTERACTION_RADIUS = 100;
 
 export class VillageScene {
-  constructor(private readonly onNpcInteract: (npcName: string) => void = () => undefined) {}
+  constructor(
+    private readonly onNpcInteract: (npcName: string) => void = () => undefined,
+    private readonly onNearbyNpcChange: (npcName: string | null) => void = () => undefined
+  ) {}
   private app = new Application();
   private world = new Container();
   private actors = new Container();
@@ -13,6 +23,8 @@ export class VillageScene {
   private moveTarget: Point | null = null;
   private keys = new Set<string>();
   private obstacles: Rect[] = [];
+  private nearbyNpcName: string | null = null;
+  private pendingNpcName: string | null = null;
   private mounted = false;
   private destroyed = false;
   private initialized = false;
@@ -20,15 +32,15 @@ export class VillageScene {
     const rect = this.app.canvas.getBoundingClientRect();
     const screenX = (event.clientX - rect.left) * (this.app.screen.width / rect.width);
     const screenY = (event.clientY - rect.top) * (this.app.screen.height / rect.height);
-    this.moveTarget = { x: screenX - this.world.x, y: screenY - this.world.y };
+    const target = { x: screenX - this.world.x, y: screenY - this.world.y };
+    const npc = NPCS.find(candidate => Math.hypot(target.x - candidate.x, target.y - candidate.y) <= 90);
+    this.pendingNpcName = npc?.name ?? null;
+    this.moveTarget = npc ? { x: npc.x, y: npc.y + 52 } : target;
   };
   private keyDown = (event: KeyboardEvent) => {
     const key = event.key.toLowerCase();
     if (key === "e") {
-      const miraDistance = Math.hypot(this.playerPosition.x - 820, this.playerPosition.y - 520);
-      const merchantDistance = Math.hypot(this.playerPosition.x - 1260, this.playerPosition.y - 760);
-      if (miraDistance < 105) this.onNpcInteract("Mira");
-      else if (merchantDistance < 105) this.onNpcInteract("Mercador");
+      if (this.nearbyNpcName) this.interactWithNpc(this.nearbyNpcName);
       return;
     }
     if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright", "shift"].includes(key)) {
@@ -52,8 +64,7 @@ export class VillageScene {
     this.drawGround();
     this.actors.sortableChildren = true;
     this.world.addChild(this.actors);
-    this.createNpc(820, 520, "Mira", 0x7f9dc8);
-    this.createNpc(1260, 760, "Mercador", 0xc99d65);
+    for (const npc of NPCS) this.createNpc(npc.x, npc.y, npc.name, npc.color);
     this.createPlayer();
     this.app.canvas.addEventListener("pointerdown", this.pointerDown);
     window.addEventListener("keydown", this.keyDown);
@@ -119,6 +130,11 @@ export class VillageScene {
     this.actors.addChild(npc);
   }
 
+  private interactWithNpc(name: string): void {
+    this.pendingNpcName = null;
+    this.onNpcInteract(name);
+  }
+
   private createPlayer(): void {
     this.player.position.set(this.playerPosition.x, this.playerPosition.y);
     this.player.addChild(new Graphics().ellipse(0, 0, 18, 8).fill({ color: 0x334238, alpha: 0.4 }));
@@ -151,17 +167,32 @@ export class VillageScene {
     dx = dx / length * speed * ticker.deltaTime;
     dy = dy / length * speed * ticker.deltaTime;
     const next = { x: this.playerPosition.x + dx, y: this.playerPosition.y + dy };
-    const blocked = this.obstacles.some(o =>
-      next.x > o.x - 20 && next.x < o.x + o.width + 20 &&
-      next.y > o.y - 12 && next.y < o.y + o.height + 12
+    const collides = (point: Point) => this.obstacles.some(o =>
+      point.x > o.x - 20 && point.x < o.x + o.width + 20 &&
+      point.y > o.y - 12 && point.y < o.y + o.height + 12
     );
-    if (!blocked) this.playerPosition = {
+    const bounded = {
       x: Math.max(30, Math.min(2370, next.x)),
       y: Math.max(30, Math.min(1570, next.y))
     };
+    if (!collides(bounded)) this.playerPosition = bounded;
+    else {
+      const horizontal = { ...this.playerPosition, x: bounded.x };
+      const vertical = { ...this.playerPosition, y: bounded.y };
+      if (!collides(horizontal)) this.playerPosition.x = horizontal.x;
+      if (!collides(vertical)) this.playerPosition.y = vertical.y;
+    }
     this.player.position.set(this.playerPosition.x, this.playerPosition.y);
     this.player.zIndex = this.playerPosition.y;
     this.actors.sortableChildren = true;
+    const nearbyNpc = NPCS.find(npc =>
+      Math.hypot(this.playerPosition.x - npc.x, this.playerPosition.y - npc.y) <= INTERACTION_RADIUS
+    )?.name ?? null;
+    if (nearbyNpc !== this.nearbyNpcName) {
+      this.nearbyNpcName = nearbyNpc;
+      this.onNearbyNpcChange(nearbyNpc);
+    }
+    if (this.pendingNpcName && nearbyNpc === this.pendingNpcName) this.interactWithNpc(this.pendingNpcName);
     const targetX = Math.max(0, Math.min(2400 - this.app.screen.width, this.playerPosition.x - this.app.screen.width / 2));
     const targetY = Math.max(0, Math.min(1600 - this.app.screen.height, this.playerPosition.y - this.app.screen.height / 2));
     this.world.x += ( -targetX - this.world.x) * 0.08;
@@ -171,10 +202,10 @@ export class VillageScene {
   destroy(): void {
     this.destroyed = true;
     this.mounted = false;
-    this.app.canvas.removeEventListener("pointerdown", this.pointerDown);
-    window.removeEventListener("keydown", this.keyDown);
-    window.removeEventListener("keyup", this.keyUp);
     if (this.initialized) {
+      this.app.canvas.removeEventListener("pointerdown", this.pointerDown);
+      window.removeEventListener("keydown", this.keyDown);
+      window.removeEventListener("keyup", this.keyUp);
       this.app.ticker.remove(this.update);
       this.app.destroy(true, { children: true });
       this.initialized = false;

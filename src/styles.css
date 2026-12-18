@@ -17,9 +17,15 @@ button:disabled { opacity: .4; cursor: not-allowed; }
 .quest-panel strong { display: block; margin-top: 7px; }
 .quest-panel p { color: #d4d9c9; font-size: 12px; line-height: 1.5; }
 .quest-panel button { width: 100%; font-size: 12px; }
-.bottom-hud { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 18px; padding: 10px 14px; border-radius: 13px; background: rgba(27,43,38,.9); color: #e8e2d1; font-size: 12px; white-space: nowrap; }
+.quest-progress { display: grid; gap: 6px; margin-top: 12px; }
+.quest-progress .step { color: #9fa99a; font-size: 11px; }
+.quest-progress .step.current { color: #f0d48f; font-weight: 700; }
+.quest-progress .step.complete { color: #a6d28c; }
+.bottom-hud { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px 18px; max-width: calc(100% - 32px); padding: 10px 14px; border-radius: 13px; background: rgba(27,43,38,.9); color: #e8e2d1; font-size: 12px; }
 .bottom-hud button { padding: 5px 9px; font-size: 11px; }
 .help-toast { position: absolute; right: 18px; bottom: 76px; max-width: 270px; padding: 12px 14px; border-radius: 12px; background: rgba(27,43,38,.88); color: #e8e2d1; font-size: 12px; }
+.interaction-prompt { position: absolute; right: 18px; bottom: 92px; border-color: #ead08a; background: #775d32; box-shadow: 0 8px 28px #17251e88; }
+.unlock-toast { position: absolute; top: 112px; right: 18px; max-width: 260px; padding: 12px 14px; border: 1px solid #a6d28c66; border-radius: 12px; background: rgba(27,43,38,.9); color: #dbeacb; font-size: 12px; }
 .dialogue-backdrop { position: absolute; inset: 0; display: grid; place-items: center; background: #0c171a88; }
 .dialogue-card { width: min(420px, calc(100% - 32px)); padding: 24px; border: 1px solid #d6c69e66; border-radius: 18px; background: #20352e; box-shadow: 0 20px 80px #0008; }
 .dialogue-card p { line-height: 1.6; color: #e5e4d6; }
@@ -39,6 +45,9 @@ button:disabled { opacity: .4; cursor: not-allowed; }
   .top-hud strong { font-size: 13px; }
   .player-pill { font-size: 10px; }
   .quest-panel { top: 90px; left: 10px; width: 190px; padding: 11px; }
-  .bottom-hud { bottom: 10px; width: calc(100% - 20px); justify-content: center; gap: 9px; font-size: 10px; }
-  .help-toast { right: 10px; bottom: 60px; }
+  .bottom-hud { bottom: 10px; width: calc(100% - 20px); gap: 6px 10px; font-size: 10px; }
+  .bottom-hud span:nth-of-type(4) { display: none; }
+  .help-toast { right: 10px; bottom: 78px; }
+  .interaction-prompt { right: 10px; bottom: 78px; }
+  .unlock-toast { top: 90px; right: 10px; max-width: 190px; }
 }
