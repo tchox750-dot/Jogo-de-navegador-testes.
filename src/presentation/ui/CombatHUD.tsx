@@ -1,43 +1,108 @@
+import { getAvailableTargets } from "../../domain/combat/combat.engine";
 import type { BattleState, CombatUnit } from "../../domain/combat/combat.types";
 import TargetSelector from "./TargetSelector";
 
 interface Props {
   state: BattleState;
   selectedTargetId: string | null;
+  selectedSkillId: string | null;
   onSelectTarget: (id: string) => void;
+  onSelectSkill: (id: string | null) => void;
   onBasicAttack: () => void;
+  onUseSkill: () => void;
   onPass: () => void;
+  onBack: () => void;
 }
 
 export default function CombatHUD({
-  state, selectedTargetId, onSelectTarget, onBasicAttack, onPass
+  state,
+  selectedTargetId,
+  selectedSkillId,
+  onSelectTarget,
+  onSelectSkill,
+  onBasicAttack,
+  onUseSkill,
+  onPass,
+  onBack
 }: Props) {
   const active = state.units.find(unit => unit.instanceId === state.activeUnitId);
-  const targets: CombatUnit[] = state.units.filter(unit =>
-    unit.isAlive && active && unit.side !== active.side
-  );
+  const canAct = state.outcome === "ongoing" && active?.side === "player";
+  const skills = active?.skillIds
+    ?.map(id => state.skills.find(skill => skill.id === id))
+    .filter((skill): skill is NonNullable<typeof skill> => Boolean(skill)) ?? [];
+  const targets: CombatUnit[] = active
+    ? selectedSkillId
+      ? getAvailableTargets(state, active.instanceId, selectedSkillId)
+      : state.units.filter(unit => unit.isAlive && unit.side !== active.side)
+    : [];
+  const effectiveTargetId = targets.some(unit => unit.instanceId === selectedTargetId) ? selectedTargetId : null;
+  const selectedSkill = state.skills.find(skill => skill.id === selectedSkillId);
+  const outcome = state.outcome === "victory" ? "Vitória! A equipe de treino foi derrotada."
+    : state.outcome === "defeat" ? "Derrota. A equipe precisa se reorganizar."
+      : active?.side === "enemy" ? "Turno da equipe de treino…" : "Turno: " + (active?.name ?? "aguardando");
 
   return (
-    <section className="combat-hud">
+    <section className="combat-hud" aria-label="Painel de combate">
       <div className="combat-heading">
-        <strong>Confronto dos Véus</strong>
-        <span>Rodada {state.round}</span>
+        <div>
+          <span className="eyebrow">CAMPO DE TREINAMENTO · GRADE 3×3</span>
+          <strong>Confronto dos Véus</strong>
+        </div>
+        <div className="combat-heading-actions">
+          <span>Rodada {state.round}</span>
+          <button type="button" className="secondary-button" onClick={onBack}>Voltar à vila</button>
+        </div>
       </div>
       <div className="unit-strip">
         {state.units.map(unit => (
           <div className={unit.isAlive ? "unit-card" : "unit-card defeated"} key={unit.instanceId}>
             <b>{unit.name}</b>
             <span>HP {unit.hp}/{unit.maxHp}</span>
-            <span>Chakra {unit.chakra}/100</span>
+            <progress max={unit.maxHp} value={unit.hp} aria-label={"Vida de " + unit.name} />
+            <span>Chakra {unit.chakra}/{state.rules.maxChakra}</span>
             <small>{unit.statuses.map(status => status.type).join(" · ") || "Sem status"}</small>
           </div>
         ))}
       </div>
-      <p className="turn-label">Turno: {active?.name ?? "Finalizado"}</p>
-      <TargetSelector targets={targets} selectedId={selectedTargetId} onSelect={onSelectTarget} />
+      <p className={state.outcome === "ongoing" ? "turn-label" : "combat-result"} role="status">{outcome}</p>
+      {canAct && (
+        <>
+          <div className="skill-row" aria-label="Habilidades disponíveis">
+            {skills.map(skill => (
+              <button
+                className={selectedSkillId === skill.id ? "skill-button selected" : "skill-button"}
+                key={skill.id}
+                type="button"
+                aria-pressed={selectedSkillId === skill.id}
+                disabled={active.chakra < skill.chakraCost}
+                onClick={() => onSelectSkill(selectedSkillId === skill.id ? null : skill.id)}
+              >
+                {skill.name} · {skill.chakraCost} chakra
+              </button>
+            ))}
+          </div>
+          <TargetSelector targets={targets} selectedId={effectiveTargetId} onSelect={onSelectTarget} />
+        </>
+      )}
       <div className="action-row">
-        <button disabled={!active || !selectedTargetId || state.outcome !== "ongoing"} onClick={onBasicAttack}>Ataque básico</button>
-        <button disabled={!active || state.outcome !== "ongoing"} onClick={onPass}>Passar turno</button>
+        <button
+          type="button"
+          disabled={!canAct || !effectiveTargetId}
+          onClick={() => {
+            onSelectSkill(null);
+            onBasicAttack();
+          }}
+        >
+          Ataque básico
+        </button>
+        <button
+          type="button"
+          disabled={!canAct || !selectedSkill || !effectiveTargetId || active.chakra < (selectedSkill?.chakraCost ?? 0)}
+          onClick={onUseSkill}
+        >
+          {selectedSkill ? "Usar " + selectedSkill.name : "Selecione uma habilidade"}
+        </button>
+        <button type="button" disabled={!canAct} onClick={onPass}>Passar turno</button>
       </div>
     </section>
   );

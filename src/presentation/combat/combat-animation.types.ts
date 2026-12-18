@@ -1,5 +1,5 @@
 export type AnimationCommand =
-  | { kind: "attack"; sourceId: string; targetId: string; amount?: number }
+  | { kind: "attack"; sourceId: string; targetId: string }
   | { kind: "damage"; targetId: string; amount: number }
   | { kind: "defeat"; targetId: string }
   | { kind: "status"; targetId: string; status: string }
